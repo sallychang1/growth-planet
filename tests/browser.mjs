@@ -22,6 +22,7 @@ let page;
 async function open() {
   page = await context.newPage();
   page.setDefaultTimeout(5000);
+  page.setDefaultNavigationTimeout(30000);
   page.on("pageerror", (e) => {
     errors.push(e.message);
     console.log(e.message);
