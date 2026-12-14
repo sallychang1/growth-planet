@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { find, kinds, uid, type Task, type Reward } from "./model";
-import { Modal, type Props } from "./common";
+import { Item, Modal, type Props } from "./common";
 type Table = "tasks" | "rewards" | "groups";
 const titles = { tasks: "任务", rewards: "奖励", groups: "分类" };
 export function Manage({ d, run, table }: Props & { table: Table }) {
@@ -35,7 +35,7 @@ export function Manage({ d, run, table }: Props & { table: Table }) {
         <div className="line" key={v.id}>
           <div>
             <strong>
-              {"icon" in v ? v.icon : ""} {v.name}
+              {"icon" in v ? <Item icon={v.icon} /> : ""} {v.name}
             </strong>
             {"points" in v && (
               <small>
@@ -83,7 +83,8 @@ export function Manage({ d, run, table }: Props & { table: Table }) {
       {remove && (
         <Modal title="删除分类" close={() => ask("")}>
           <p>
-            该分类下的任务将移到「{find(d.groups, "g3").name}」，历史记录保留。
+            该分类下的任务和扣分规则将移到「{find(d.groups, "g3").name}
+            」，历史记录保留。
           </p>
           <button
             onClick={async () => {

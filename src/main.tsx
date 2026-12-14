@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
-import {
-  ListChecks,
-  Store,
-  ChartNoAxesColumn,
-  LockKeyhole,
-  Orbit,
-} from "lucide-react";
+import { LockKeyhole } from "lucide-react";
 import { day } from "./model";
 import { lock, locked, read, save, touch, type View } from "./store";
 import { message } from "./common";
@@ -43,7 +37,7 @@ function FlyingStar() {
   }, []);
   return (
     <i className="flying" ref={star}>
-      ⭐
+      <img src="./gem.png" alt="" />
     </i>
   );
 }
@@ -70,6 +64,7 @@ function App() {
   }
   function exit() {
     lock();
+    window.scrollTo(0, 0);
     admin(false);
     ask(false);
     set(0);
@@ -79,14 +74,20 @@ function App() {
     try {
       const v = await read();
       if (!busy.current) {
-        if (lastRevision.current && v?.rev !== lastRevision.current)
+        if (lastRevision.current && v?.rev !== lastRevision.current) {
           reset((i) => i + 1);
+          notify("其他窗口已更新状态，请核对最新记录");
+        }
         lastRevision.current = v?.rev || "";
         update(v);
         fail("");
       }
-    } catch {
-      fail("无法读取本机数据，请检查浏览器存储权限后重试。");
+    } catch (error) {
+      fail(
+        error instanceof Error && error.message.includes("需要核对")
+          ? error.message
+          : "无法读取本机数据，请检查浏览器存储权限后重试。",
+      );
     }
   }
   useEffect(() => {
@@ -183,7 +184,6 @@ function App() {
   const target = document.querySelector("dialog[open]");
   const toast = (
     <div role="status" className={"toast " + (notice.error ? "bad" : "")}>
-      {notice.text.includes("奖励券") && "🎟️ "}
       {notice.text}
     </div>
   );
@@ -191,16 +191,15 @@ function App() {
     <div className="app">
       <nav>
         <div className="brand">
-          <Orbit />
+          <img src="./icon.png" alt="" />
           成长<span>星球</span>
         </div>
         {!parent && (
           <div className="navlinks">
             {["今日任务", "愿望小铺", "我的成长"].map((label, i) => {
-              const Icon = [ListChecks, Store, ChartNoAxesColumn][i];
               return (
                 <button aria-pressed={page === i} key={i} onClick={() => go(i)}>
-                  <Icon />
+                  <img className="glyph" src={"./nav" + i + ".png"} alt="" />
                   {label}
                 </button>
               );
@@ -213,7 +212,13 @@ function App() {
         </button>
       </nav>
       <main key={epoch} className={parent ? "admin" : "child"}>
-        {!parent && <Sidebar d={p.d} shop={() => go(1)} />}
+        {!parent && (
+          <Sidebar
+            d={p.d}
+            run={commit}
+            shop={page === 1 ? undefined : () => go(1)}
+          />
+        )}
         <section className="panel card">
           {parent ? (
             <Parent {...p} view={view} offline={offline} commit={commit} />
@@ -229,6 +234,7 @@ function App() {
             ask(false);
             await sync();
             admin(true);
+            window.scrollTo(0, 0);
             channel?.postMessage("update");
           }}
         />

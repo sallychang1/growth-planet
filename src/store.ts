@@ -1,7 +1,7 @@
 import { openDB } from "idb";
 import { check, day, initial, uid, type Data } from "./model";
 import { apply, type Action } from "./rules";
-import { backup, migrate, parseBackup } from "./backup";
+import { backup, validate, parseBackup } from "./backup";
 interface Secret {
   salt: string;
   hash: string;
@@ -29,8 +29,17 @@ let connection: ReturnType<typeof db> | undefined;
 function getDB() {
   return (connection ??= db());
 }
+function audit(data: unknown) {
+  try {
+    return validate(data);
+  } catch {
+    throw Error(
+      "本机历史数据需要核对，原记录已保留。请勿清除网站数据。请检查备份版本、兑换记录、奖励券和积分流水。",
+    );
+  }
+}
 const view = ({ data, rev, lastExport }: State): View => ({
-  data: migrate(data),
+  data: audit(data),
   rev,
   lastExport,
 });
@@ -172,7 +181,7 @@ export async function save(rev: string, command: Command, today = day()) {
       : null;
   const result = await transaction<View>((s) => {
     check(s && s.rev === rev, "内容已在其他窗口更新，请核对后重试");
-    s.data = migrate(s.data);
+    s.data = audit(s.data);
     if (command.op === "restore") {
       guard(s);
       s.data = parseBackup(command.text).data;

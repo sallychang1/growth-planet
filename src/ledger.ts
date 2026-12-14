@@ -1,4 +1,6 @@
 import { check, find, uid, type Data, type Line } from "./model";
+export const isIncome = (l: Line) =>
+  ["任务", "补记", "加分", "额外加分"].includes(l.type);
 export function totals(d: Data) {
   let balance = 0,
     earned = 0,
@@ -6,7 +8,7 @@ export function totals(d: Data) {
     pending = 0;
   for (const l of d.ledger) {
     balance += l.value;
-    if (l.type !== "兑换" && l.type !== "退款") earned += l.value;
+    if (isIncome(l) || l.type === "冲正") earned += l.value;
   }
   for (const o of d.orders) if (o.state === "待批准") reserved += o.price;
   for (const e of d.entries) if (e.state === "待确认") pending += e.points;
@@ -31,13 +33,13 @@ export function post(
 export function reverse(d: Data, id: string, reason: string, at: number) {
   const l = find(d.ledger, id);
   check(
-    ["任务", "加分", "补记"].includes(l.type) &&
-      !d.ledger.some((x) => x.ref === id),
+    isIncome(l) && !d.ledger.some((x) => x.ref === id),
     "这笔积分无法再次冲正",
   );
   check(totals(d).available >= l.value, "可用积分不足，无法撤销这笔收入");
   post(d, "冲正", -l.value, reason, id, at);
-  if (l.type !== "加分") {
+  if (l.type === "额外加分") find(d.contributions, l.ref).reversed = true;
+  else if (l.type !== "加分") {
     const e = find(d.entries, l.ref);
     e.state = "已冲正";
     e.reason = reason;

@@ -11,7 +11,10 @@ import {
 import { post, reverse, totals } from "./ledger";
 import { review, submit } from "./tasks";
 import { processOrder, request } from "./rewards";
+import { adjust, type Adjustment } from "./adjustments";
 export type Action =
+  | Adjustment
+  | { op: "clearWish"; id: string }
   | {
       op:
         | "submit"
@@ -39,7 +42,17 @@ export type Action =
 export function apply(d: Data, a: Action, parent: boolean, at = Date.now()) {
   const today = day(new Date(at));
   if (
-    !["submit", "retry", "withdraw", "wish", "request", "cancel"].includes(a.op)
+    ![
+      "submit",
+      "retry",
+      "withdraw",
+      "wish",
+      "request",
+      "cancel",
+      "clearWish",
+      "contribute",
+      "withdrawContribution",
+    ].includes(a.op)
   )
     check(parent, "请先解锁家长模式");
   switch (a.op) {
@@ -72,12 +85,17 @@ export function apply(d: Data, a: Action, parent: boolean, at = Date.now()) {
       break;
     case "wish":
       check(find(d.rewards, a.id).status === "启用");
-      d.wish = {
-        rewardId: a.id,
-        orderId: d.orders.find(
+      d.wish = { rewardId: a.id };
+      {
+        const pending = d.orders.find(
           (o) => o.rewardId === a.id && o.state === "待批准",
-        )?.id,
-      };
+        );
+        if (pending) d.wish.orderId = pending.id;
+      }
+      break;
+    case "clearWish":
+      check(d.wish?.rewardId === a.id, "愿望已更新");
+      d.wish = null;
       break;
     case "request":
       request(d, a.id, today, at);
@@ -94,7 +112,8 @@ export function apply(d: Data, a: Action, parent: boolean, at = Date.now()) {
       break;
     case "removeGroup":
       check(a.id !== "g3", "保留默认归属分类");
-      for (const t of d.tasks) if (t.group === a.id) t.group = "g3";
+      for (const t of [...d.tasks, ...d.presets])
+        if (t.group === a.id) t.group = "g3";
       d.groups = d.groups.filter((g) => g.id !== a.id);
       break;
     case "group":
@@ -121,7 +140,7 @@ export function apply(d: Data, a: Action, parent: boolean, at = Date.now()) {
       break;
     }
     default:
-      throw new Error("未知操作");
+      adjust(d, a, at, today);
   }
   check(totals(d).available >= 0, "可用积分不足");
   return dataSchema.parse(d);

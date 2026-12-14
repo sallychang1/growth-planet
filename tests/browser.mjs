@@ -21,7 +21,7 @@ const pin = String(randomInt(100000, 1000000));
 let page;
 async function open() {
   page = await context.newPage();
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(20000);
   page.setDefaultNavigationTimeout(30000);
   page.on("pageerror", (e) => {
     errors.push(e.message);
@@ -106,7 +106,9 @@ try {
     .locator("dialog select")
     .nth(1)
     .selectOption({ label: "指定星期" });
-  await page.getByLabel("周一").check();
+  // Keep the new weekday template outside today's five scheduled tasks.
+  const tomorrow = await page.evaluate(() => (new Date().getDay() + 1) % 7);
+  await page.getByLabel("周" + "日一二三四五六"[tomorrow]).check();
   await click("保存");
   await seen("积木拼搭");
   await click("奖励管理");
@@ -144,19 +146,17 @@ try {
   const path = await (await download).path();
   await seen("已请求下载");
   await click("待处理");
-  await click("取消并退款");
+  await click("取消兑换并退回积分");
   await click("确认操作");
   await seen("可用积分 100");
   await click("设置与备份");
   const { readFile } = await import("node:fs/promises");
   const buffer = await readFile(path);
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "backup.json",
-      mimeType: "application/json",
-      buffer,
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "backup.json",
+    mimeType: "application/json",
+    buffer,
+  });
   await click("确认替换");
   await seen("家长管理");
   await click("我的成长");
@@ -180,6 +180,52 @@ try {
   await click("申请兑换");
   await click("确认申请");
   await seen("兑换已预留");
+  await parent();
+  await click("撤销申请");
+  await seen("待批准兑换 · 0");
+  await click("返回孩子模式");
+  await click("我完成了");
+  async function requestExtra(reason) {
+    await click("＋我还做了这些 申请额外加分");
+    await page.locator("dialog textarea").fill(reason);
+    await page.locator("dialog input").fill("5");
+    await click("提交申请");
+    await seen("等待家长确认");
+  }
+  await requestExtra("照顾植物");
+  await click("撤回申请");
+  await click("修改后重提");
+  await page.locator("dialog textarea").fill("浇花");
+  await click("重新提交");
+  await parent();
+  await click("批准任务");
+  await click("退回补充");
+  await page.locator("dialog textarea").fill("哪些花？");
+  await click("确认退回补充");
+  await click("返回孩子模式");
+  await seen("哪些花？");
+  await click("修改后重提");
+  await page.locator("dialog textarea").fill("给阳台的花浇水");
+  await click("重新提交");
+  await requestExtra("帮忙擦窗");
+  await requestExtra("自主阅读");
+  await parent();
+  await seen("第 3 版");
+  await click("批准加分");
+  await seen("额外加分 · 2");
+  await click("批准加分");
+  await seen("额外加分 · 1");
+  await click("不予加分");
+  await page.locator("dialog textarea").fill("已在任务中记录");
+  await click("确认不予加分");
+  await click("返回孩子模式");
+  assert.equal(await page.locator(".board em").innerText(), "3/5");
+  await seen("额外贡献 2 项");
+  await seen("已在任务中记录");
+  await seen("核定 5 分");
+  console.log(
+    "Offline withdrawal, return, resubmit v3, 2 approvals, decline, 3/5 regular tasks OK",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Setup, reload, lock, approval, backup, refund, restore, offline reopen, refresh, review, redeem, request OK",

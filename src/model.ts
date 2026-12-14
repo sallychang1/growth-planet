@@ -114,7 +114,17 @@ const order = z.strictObject({
 const line = z.strictObject({
   id,
   at: time,
-  type: z.enum(["任务", "补记", "加分", "兑换", "退款", "冲正"]),
+  type: z.enum([
+    "任务",
+    "补记",
+    "加分",
+    "兑换",
+    "退款",
+    "冲正",
+    "扣分",
+    "扣分返还",
+    "额外加分",
+  ]),
   value: z
     .int()
     .min(-99999)
@@ -123,8 +133,49 @@ const line = z.strictObject({
   ref: id,
   reason: label.refine((v) => !!v.trim()),
 });
+const preset = z.strictObject({
+  id,
+  name,
+  group: id,
+  points: pos,
+  trigger: label,
+  status: z.enum(["启用", "停用", "归档"]),
+});
+const requiredText = label.refine((v) => !!v.trim());
+const penalty = z.strictObject({
+  id,
+  preset: id.optional(),
+  reason: requiredText,
+  points: pos,
+  category: name,
+  note: label,
+  at: time,
+  undo: z.strictObject({ reason: requiredText, at: time }).optional(),
+});
+const version = z.strictObject({
+  reason: requiredText,
+  points: pos,
+  date,
+  at: time,
+  state: z.enum(["待确认", "已撤回", "退回补充", "不予加分", "已批准"]),
+  reviewed: time.optional(),
+  note: label,
+  granted: pos.optional(),
+  category: name.optional(),
+});
+const contribution = z.strictObject({
+  id,
+  versions: z.array(version).min(1),
+  reversed: z.literal(true).optional(),
+});
+export type Preset = z.infer<typeof preset>;
+export type Contribution = z.infer<typeof contribution>;
+export const latest = (c: Contribution) => c.versions[c.versions.length - 1];
 export const dataSchema = z.strictObject({
-  schemaVersion: z.literal(2),
+  schemaVersion: z.literal(3),
+  presets: z.array(preset),
+  penalties: z.array(penalty),
+  contributions: z.array(contribution),
   profile,
   groups: z.array(group),
   tasks: z.array(task),
@@ -188,7 +239,10 @@ export function initial(name: string, avatar: number, samples: boolean): Data {
     condition: "使用前和家长约好时间",
   }));
   return dataSchema.parse({
-    schemaVersion: 2,
+    schemaVersion: 3,
+    presets: [],
+    penalties: [],
+    contributions: [],
     profile: { name, avatar },
     groups,
     tasks: samples ? tasks : [],

@@ -53,16 +53,27 @@ export function processOrder(
   const o = find(d.orders, id);
   if (action === "refund" || action === "redeem") {
     check(o.state === "已批准" && o.ticket, "这张券已处理");
+    const lines = d.ledger.filter((l) => l.ref === id);
+    const debit = lines[0];
+    check(
+      !o.ticket.used &&
+        !o.ticket.cancelled &&
+        lines.length === 1 &&
+        debit.type === "兑换" &&
+        debit.value === -o.price,
+      "兑换记录需要核对",
+    );
     if (action === "redeem") {
       o.state = "已兑现";
       o.ticket.used = at;
     } else {
       o.state = "已取消";
       o.ticket.cancelled = at;
-      post(d, "退款", o.price, o.name, id, at);
+      post(d, "退款", -debit.value, o.name, id, at);
     }
   } else {
-    check(o.state === "待批准", "申请已处理");
+    check(o.state === "待批准", "申请状态已更新，请核对");
+    check(!o.ticket && !d.ledger.some((l) => l.ref === id), "申请记录需要核对");
     o.reviewed = at;
     if (action === "approve") {
       o.state = "已批准";
@@ -70,8 +81,11 @@ export function processOrder(
       post(d, "兑换", -o.price, o.name, id, at);
     } else o.state = action === "reject" ? "未获批准" : "已取消";
   }
-  if (d.wish?.orderId === id && ["未获批准", "已取消"].includes(o.state))
-    d.wish.orderId = d.orders.find(
+  if (d.wish?.orderId === id && ["未获批准", "已取消"].includes(o.state)) {
+    const pending = d.orders.find(
       (v) => v.rewardId === o.rewardId && v.state === "待批准",
-    )?.id;
+    );
+    if (pending) d.wish.orderId = pending.id;
+    else delete d.wish.orderId;
+  }
 }

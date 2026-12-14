@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Star, X } from "lucide-react";
+import { X } from "lucide-react";
 import { avatars, type Data } from "./model";
 import { type Action } from "./rules";
 export type Run = (action: Action, msg?: string) => Promise<boolean>;
@@ -15,8 +15,36 @@ export const dateLabel = (date: string) =>
 export function Points({ n }: { n: number }) {
   return (
     <span className="points">
-      <Star fill="#ffd540" stroke="#e9910a" size={21} />
-      {n}
+      <img src="./gem.png" alt="" />
+      {n} 积分
+    </span>
+  );
+}
+export function Item({ icon }: { icon: string }) {
+  const index = [
+    "📚",
+    "✏️",
+    "🎒",
+    "🍽️",
+    "⚽",
+    "🌻",
+    "🏃",
+    "🌙",
+    "🧹",
+    "🚲",
+    "🎨",
+    "🎮",
+    "📺",
+    "🪙",
+    "🍪",
+    "🧱",
+    "🚀",
+    "⭐",
+    "🎁",
+  ].indexOf(icon === "📝" ? "✏️" : icon);
+  return (
+    <span className="item">
+      {index < 0 ? icon : <img src={"./item" + index + ".png"} alt="" />}
     </span>
   );
 }
@@ -103,7 +131,16 @@ export function Modal({
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
-    return () => el.close();
+    const key = crypto.getRandomValues(new Uint32Array(1))[0];
+    history.pushState({ dialog: key }, "");
+    const back = () =>
+      el.dispatchEvent(new Event("cancel", { cancelable: true }));
+    window.addEventListener("popstate", back, { once: true });
+    return () => {
+      window.removeEventListener("popstate", back);
+      el.close();
+      if (history.state?.dialog === key) history.back();
+    };
   }, []);
   return (
     <dialog ref={ref} onCancel={close} aria-label={title}>

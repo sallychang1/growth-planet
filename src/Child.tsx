@@ -1,5 +1,9 @@
+import { Item } from "./common";
+import { Extras, ExtraForm } from "./Extras";
+import { latest } from "./model";
+import { isIncome } from "./ledger";
 import { useState } from "react";
-import { CalendarDays, Heart, Ticket, Check, Star } from "lucide-react";
+import { Ticket, Check, Star } from "lucide-react";
 import { day, weekday, find, type Data, type Order, type Entry } from "./model";
 import { scheduled, slots } from "./tasks";
 import { blocked } from "./rewards";
@@ -15,7 +19,15 @@ import {
   type Props,
   type Run,
 } from "./common";
-export function Sidebar({ d, shop }: { d: Data; shop: () => void }) {
+export function Sidebar({
+  d,
+  shop,
+  run,
+}: {
+  d: Data;
+  run: Run;
+  shop?: () => void;
+}) {
   const n = totals(d),
     w = d.wish,
     r = w && find(d.rewards, w.rewardId),
@@ -43,24 +55,21 @@ export function Sidebar({ d, shop }: { d: Data; shop: () => void }) {
       </section>
       <section className="card wish">
         <h3>
-          <Heart fill="#ff8293" color="#e85472" />
+          <img className="glyph" src="./nav1.png" alt="" />
           当前愿望
         </h3>
         {target ? (
           <>
             <strong>
-              {target.icon} {target.name}
+              <Item icon={target.icon} /> {target.name}
             </strong>
             <progress
-              value={
-                order && order.state !== "待批准"
-                  ? target.price
-                  : Math.min(n.available, target.price)
-              }
+              value={order ? target.price : Math.min(n.available, target.price)}
               max={target.price}
             />
             <small>
-              {n.available} / {target.price} 分
+              {order ? target.price : Math.min(n.available, target.price)} /{" "}
+              {target.price} 分
             </small>
             <p>
               {order
@@ -77,9 +86,23 @@ export function Sidebar({ d, shop }: { d: Data; shop: () => void }) {
         ) : (
           <p>选一个想要的奖励吧！</p>
         )}
-        <button onClick={shop}>{target ? "去愿望小铺" : "选择愿望"}</button>
+        {shop && (
+          <button onClick={shop}>{target ? "去愿望小铺" : "选择愿望"}</button>
+        )}
+        {w && (
+          <button
+            className="plain"
+            onClick={() =>
+              run(
+                { op: "clearWish", id: w.rewardId },
+                "已取消愿望，兑换记录不变",
+              )
+            }
+          >
+            取消愿望
+          </button>
+        )}
       </section>
-      <img className="mini" src="./base.png" alt="太空伙伴" />
     </aside>
   );
 }
@@ -106,9 +129,12 @@ function EntryActions({ e, run }: { e: Entry; run: Run }) {
 }
 export function Tasks({ d, today, run }: Props) {
   const [group, setGroup] = useState("");
-  const list = d.tasks.filter(
+  const openExtras = d.contributions.filter((c) =>
+    ["待确认", "退回补充", "已撤回"].includes(latest(c).state),
+  ).length;
+  const [extra, show] = useState(false);
+  const all = d.tasks.filter(
     (t) =>
-      (!group || t.group === group) &&
       scheduled(t, today) &&
       !(
         t.repeat === "一次性" &&
@@ -118,20 +144,58 @@ export function Tasks({ d, today, run }: Props) {
         slots(d, t, today).filter((e) => e.state === "已完成").length >= t.limit
       ),
   );
+  const list = all.filter((t) => !group || t.group === group);
   const past = d.entries.filter(
     (e) =>
       ["待确认", "再完善一下", "已撤回"].includes(e.state) &&
       !list.some((t) => slots(d, t, today).includes(e)),
   );
+  const done = all.filter((t) =>
+    slots(d, t, today).some((e) => e.state === "已完成"),
+  ).length;
+  const added = d.contributions.filter(
+    (c) =>
+      !c.reversed && latest(c).state === "已批准" && latest(c).date === today,
+  ).length;
+  const corrections = new Set(
+    d.ledger.filter((x) => x.type === "冲正").map((x) => x.ref),
+  );
+  const daily = d.ledger
+    .filter(
+      (l) =>
+        isIncome(l) && day(new Date(l.at)) === today && !corrections.has(l.id),
+    )
+    .reduce((sum, l) => sum + l.value, 0);
   return (
     <>
-      <header>
-        <h2>今日任务</h2>
-        <span>
-          <CalendarDays size={18} />
-          {dateLabel(today)}
-        </span>
+      <header className="board">
+        <div>
+          <h2>
+            今日任务{" "}
+            <em>
+              {done}/{all.length}
+            </em>
+          </h2>
+          <small>
+            {dateLabel(today)} · 今日得分 {daily} · 额外贡献 {added} 项
+          </small>
+        </div>
+        <div className="buttons">
+          {openExtras > 0 && (
+            <button
+              onClick={() =>
+                document.getElementById("extra-records")?.scrollIntoView()
+              }
+            >
+              查看申请 ({openExtras})
+            </button>
+          )}
+          <button className="add" onClick={() => show(true)}>
+            ＋我还做了这些 <span>申请额外加分</span>
+          </button>
+        </div>
       </header>
+      {extra && <ExtraForm run={run} close={() => show(false)} />}
       <div className="tabs">
         {[{ id: "", name: "全部" }, ...d.groups].map((g) => (
           <button
@@ -143,54 +207,97 @@ export function Tasks({ d, today, run }: Props) {
           </button>
         ))}
       </div>
-      <div className="grid">
+      <div className="task-list">
         {list.map((t) => {
           const records = slots(d, t, today),
             done = records.filter((e) => e.state === "已完成").length;
+          const single =
+            records.length === 1 && t.limit === 1 ? records[0] : undefined;
+          const changed =
+            single &&
+            (single.date !== today ||
+              single.name !== t.name ||
+              single.standard !== t.standard ||
+              single.points !== t.points);
           return (
-            <article key={t.id}>
-              <header>
-                <span className="emoji">{t.icon}</span>
-                <Points n={t.points} />
-              </header>
-              <h3>{t.name}</h3>
-              <p>{t.standard || "完成和家长约定的内容"}</p>
-              <small>
-                {find(d.groups, t.group).name} ·{" "}
-                {t.limit > 1
-                  ? "已完成 " + done + " / " + t.limit + " 次"
-                  : !records.length
-                    ? "未完成"
-                    : t.repeat}
-              </small>
-              {records.map((e) => (
-                <div key={e.id}>
-                  {(e.date !== today ||
-                    e.name !== t.name ||
-                    e.standard !== t.standard ||
-                    e.points !== t.points) && (
+            <article key={t.id} className="task-row" data-state={single?.state}>
+              <div className="task-main">
+                <Item icon={t.icon} />
+                <div className="desc">
+                  <h3>
+                    {t.name}{" "}
+                    {t.limit > 1 && (
+                      <small>
+                        完成 {done}/{t.limit} 次
+                      </small>
+                    )}
+                  </h3>
+                  <p>{t.standard || "完成和家长约定的内容"}</p>
+                  {changed && (
                     <p>
-                      {e.date} · {e.name} · {e.standard}
+                      提交时 · {single.date} · {single.name} · {single.standard}
                     </p>
                   )}
-                  <EntryActions e={e} run={run} />
+                  {single?.reason && (
+                    <p className="hint">家长提醒 · {single.reason}</p>
+                  )}
                 </div>
-              ))}
-              {records.length < t.limit && (
-                <button
-                  className="primary"
-                  onClick={() =>
-                    run({ op: "submit", id: t.id }, "已提交，等待家长确认")
-                  }
-                >
-                  <Check size={19} />
-                  我完成了
-                </button>
-              )}
+                <Points n={single?.points ?? t.points} />
+                <div className="action">
+                  {single && (
+                    <div className="status">
+                      <b>{single.state}</b>
+                      {single.state === "待确认" ? (
+                        <button
+                          onClick={() =>
+                            run({ op: "withdraw", id: single.id }, "已撤回")
+                          }
+                        >
+                          撤回
+                        </button>
+                      ) : single.state !== "已完成" ? (
+                        <button
+                          onClick={() =>
+                            run(
+                              { op: "retry", id: single.id },
+                              "已提交，等待家长确认",
+                            )
+                          }
+                        >
+                          重新提交
+                        </button>
+                      ) : (
+                        <Check />
+                      )}
+                    </div>
+                  )}
+                  {records.length < t.limit && (
+                    <button
+                      className="primary"
+                      onClick={() =>
+                        run({ op: "submit", id: t.id }, "已提交，等待家长确认")
+                      }
+                    >
+                      <Check size={19} />
+                      我完成了
+                    </button>
+                  )}
+                </div>
+              </div>
+              {!single &&
+                records.map((e) => (
+                  <div key={e.id}>
+                    <small>
+                      {e.date} · {e.name} · {e.standard}
+                    </small>
+                    <EntryActions e={e} run={run} />
+                  </div>
+                ))}
             </article>
           );
         })}
       </div>
+      <Extras d={d} today={today} run={run} />
       {!list.length && <Empty>今天这里没有任务</Empty>}
       {!group && past.length > 0 && (
         <>
@@ -229,7 +336,12 @@ export function Shop({ d, today, run }: Props) {
     <>
       <header>
         <h2>愿望小铺</h2>
-        <button onClick={() => setHistory(!history)}>
+        <button
+          onClick={() => {
+            setHistory(!history);
+            window.scrollTo(0, 0);
+          }}
+        >
           <Ticket />
           {history ? "全部奖励" : "兑换记录与奖励券"}
         </button>
@@ -244,7 +356,7 @@ export function Shop({ d, today, run }: Props) {
               <article key={o.id}>
                 <header>
                   <h3>
-                    {o.icon} {o.name}
+                    <Item icon={o.icon} /> {o.name}
                   </h3>
                   <b>{ticketText(o)}</b>
                 </header>
@@ -254,15 +366,18 @@ export function Shop({ d, today, run }: Props) {
                 <small>
                   申请于 {stamp(o.created)}{" "}
                   {o.ticket?.used && " · 兑现于 " + stamp(o.ticket.used)}
-                  {o.ticket?.cancelled && " · 已退款"}
+                  {o.ticket?.cancelled && " · 奖励券已作废，已退款"}
                 </small>
+                {o.state === "已批准" && (
+                  <p>已批准，尚未兑现。需要取消请找家长。</p>
+                )}
                 {o.state === "待批准" && (
                   <button
                     onClick={() =>
                       run({ op: "cancel", id: o.id }, "已取消，预留积分已释放")
                     }
                   >
-                    取消申请
+                    撤销申请
                   </button>
                 )}
               </article>
@@ -276,9 +391,13 @@ export function Shop({ d, today, run }: Props) {
               const reason = blocked(d, v, today),
                 chosen = d.wish?.rewardId === v.id;
               return (
-                <article key={v.id}>
+                <article
+                  className={chosen ? "chosen stock" : "stock"}
+                  key={v.id}
+                >
                   <header>
-                    <span className="emoji">{v.icon}</span>
+                    <Item icon={v.icon} />
+                    {chosen && <b className="tag">当前愿望</b>}
                     <Points n={v.price} />
                   </header>
                   <h3>{v.name}</h3>
@@ -292,15 +411,16 @@ export function Shop({ d, today, run }: Props) {
                   </small>
                   <div className="buttons">
                     <button
-                      aria-label={chosen ? "当前愿望" : "设为愿望"}
-                      title="设为愿望"
-                      disabled={chosen}
                       onClick={() =>
-                        run({ op: "wish", id: v.id }, "已设为当前愿望")
+                        run(
+                          { op: chosen ? "clearWish" : "wish", id: v.id },
+                          chosen
+                            ? "已取消愿望，兑换记录不变"
+                            : "已设为当前愿望",
+                        )
                       }
                     >
-                      <Heart fill={chosen ? "#ff8197" : "none"} />
-                      {chosen ? "当前" : "许愿"}
+                      {chosen ? "取消愿望" : "设为愿望"}
                     </button>
                     <button
                       disabled={!!reason}
@@ -323,12 +443,16 @@ export function Shop({ d, today, run }: Props) {
           </h3>
           <p>{r.condition}</p>
           <p>申请后预留 {r.price} 分，家长批准后扣除。</p>
+          <button onClick={() => setId("")}>取消</button>{" "}
           <button
             className="primary"
             disabled={!!blocked(d, r, today)}
             onClick={async () => {
-              if (await run({ op: "request", id }, "已申请，等待家长批准"))
+              if (await run({ op: "request", id }, "已申请，等待家长批准")) {
                 setId("");
+                setHistory(true);
+                window.scrollTo(0, 0);
+              }
             }}
           >
             {blocked(d, r, today) || "确认申请"}
@@ -353,6 +477,10 @@ export function Ledger({ d, run }: { d: Data; run?: Run }) {
         .slice()
         .reverse()
         .map((l) => {
+          const penalty =
+            l.type === "扣分" || l.type === "扣分返还"
+              ? find(d.penalties, l.ref)
+              : null;
           const original = l.type === "冲正" ? find(d.ledger, l.ref) : null;
           const reversed = d.ledger.some(
             (k) => k.type === "冲正" && k.ref === l.id,
@@ -361,8 +489,20 @@ export function Ledger({ d, run }: { d: Data; run?: Run }) {
             <div className="line" key={l.id}>
               <div>
                 <strong>
-                  {l.type} · {l.reason}
+                  {l.type === "额外加分" ? "孩子申请额外加分" : l.type} ·{" "}
+                  {l.reason}
                 </strong>
+                {penalty && (
+                  <p>
+                    {penalty.category} ·{" "}
+                    {l.type === "扣分返还"
+                      ? "原扣分 " + penalty.reason
+                      : penalty.undo
+                        ? "已撤销"
+                        : "已记录"}{" "}
+                    {penalty.note}
+                  </p>
+                )}
                 {original && (
                   <p>
                     原记录 {original.reason} · {stamp(original.at)}
@@ -376,11 +516,9 @@ export function Ledger({ d, run }: { d: Data; run?: Run }) {
                 {l.value > 0 ? "+" : ""}
                 {l.value}
               </b>
-              {run &&
-                !reversed &&
-                ["任务", "加分", "补记"].includes(l.type) && (
-                  <button onClick={() => setId(l.id)}>撤销入账</button>
-                )}
+              {run && !reversed && isIncome(l) && (
+                <button onClick={() => setId(l.id)}>撤销入账</button>
+              )}
             </div>
           );
         })}
@@ -409,6 +547,7 @@ export function Growth({ d, today, run }: Props) {
   return (
     <>
       <h2>我的成长</h2>
+      <img className="home" src="./base.png" alt="我的方块家园" />
       <div className="stats">
         <strong>
           累计获得 <Points n={totals(d).earned} />
@@ -478,6 +617,18 @@ export function Growth({ d, today, run }: Props) {
           )}
         </details>
       ))}
+      <Extras d={d} today={today} run={run} history />
+      <details>
+        <summary>家庭约定</summary>
+        {!d.presets.some((p) => p.status === "启用") && <p>暂时没有约定</p>}
+        {d.presets
+          .filter((p) => p.status === "启用")
+          .map((p) => (
+            <p key={p.id}>
+              {p.name} · 扣 {p.points} 分 · {p.trigger}
+            </p>
+          ))}
+      </details>
       <Ledger d={d} />
     </>
   );

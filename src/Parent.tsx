@@ -1,3 +1,6 @@
+import { ReviewExtra, ReviewHistory, Deductions } from "./Extras";
+import { latest } from "./model";
+import { Item } from "./common";
 import { useState } from "react";
 import { Ledger, ticketText } from "./Child";
 import { Manage } from "./Manage";
@@ -27,10 +30,11 @@ function Inbox({ d, run }: Props) {
     o: Order;
     op: "redeem" | "refund" | "reject";
   }>();
+  const extras = d.contributions.filter((c) => latest(c).state === "待确认");
   const pending = d.entries.filter((e) => e.state === "待确认");
   const ids = pending.map((e) => e.id).filter((id) => selected.includes(id));
   const approve = (ids: string[]) =>
-    run({ op: "confirm", ids }, "任务已批准，星星积分到账！");
+    run({ op: "confirm", ids }, "任务已批准，积分到账！");
   return (
     <>
       <header>
@@ -84,6 +88,15 @@ function Inbox({ d, run }: Props) {
           </div>
         </article>
       ))}
+      <h3>额外加分 · {extras.length}</h3>
+      {extras.map((c) => (
+        <ReviewExtra
+          key={c.id + "-" + c.versions.length}
+          d={d}
+          run={run}
+          c={c}
+        />
+      ))}
       {returnId && (
         <Reason
           title="退回任务"
@@ -104,7 +117,7 @@ function Inbox({ d, run }: Props) {
             {list.map((o) => (
               <article key={o.id}>
                 <strong>
-                  {o.icon} {o.name} · {o.amount} · {o.price} 分
+                  <Item icon={o.icon} /> {o.name} · {o.amount} · {o.price} 分
                 </strong>
                 <p>
                   {stamp(o.created)} · {ticketText(o)} · {o.condition}
@@ -113,7 +126,7 @@ function Inbox({ d, run }: Props) {
                   {i ? (
                     <>
                       <button onClick={() => setDialog({ o, op: "refund" })}>
-                        取消并退款
+                        取消兑换并退回积分
                       </button>
                       <button
                         className="primary"
@@ -124,6 +137,16 @@ function Inbox({ d, run }: Props) {
                     </>
                   ) : (
                     <>
+                      <button
+                        onClick={() =>
+                          run(
+                            { op: "cancel", id: o.id },
+                            "申请已取消，预留积分已释放",
+                          )
+                        }
+                      >
+                        撤销申请
+                      </button>
                       <button onClick={() => setDialog({ o, op: "reject" })}>
                         拒绝
                       </button>
@@ -146,11 +169,24 @@ function Inbox({ d, run }: Props) {
           </section>
         );
       })}
+      <details>
+        <summary>已结束的兑换</summary>
+        {d.orders
+          .filter((o) => !["待批准", "已批准"].includes(o.state))
+          .reverse()
+          .map((o) => (
+            <p key={o.id}>
+              {o.name} · {ticketText(o)} ·{" "}
+              {stamp(o.ticket?.used ?? o.ticket?.cancelled ?? o.reviewed!)}{" "}
+              {o.ticket?.cancelled && "· 已退款"}
+            </p>
+          ))}
+      </details>
       {dialog && (
         <Modal
           title={
             dialog.op === "refund"
-              ? "取消奖励并退还 " + dialog.o.price + " 分？"
+              ? "作废奖励券并退还 " + dialog.o.price + " 分？"
               : dialog.op === "redeem"
                 ? "确认已实际兑现？"
                 : "拒绝这次申请？"
@@ -253,6 +289,7 @@ function Credits({ d, today, run }: Props) {
           )}
         </article>
       </div>
+      <ReviewHistory d={d} run={run} />
       <Ledger d={d} run={run} />
     </>
   );
@@ -338,7 +375,9 @@ function Settings({ view, d, commit, offline }: AdminProps) {
             任务规则 {file.parsed.data.tasks.length}，奖励规则{" "}
             {file.parsed.data.rewards.length}，提交{" "}
             {file.parsed.data.entries.length}，兑换{" "}
-            {file.parsed.data.orders.length}，流水{" "}
+            {file.parsed.data.orders.length}，额外申请{" "}
+            {file.parsed.data.contributions.length}，扣分{" "}
+            {file.parsed.data.penalties.length}，流水{" "}
             {file.parsed.data.ledger.length}，可用{" "}
             {totals(file.parsed.data).available} 分。
           </p>
@@ -398,6 +437,11 @@ function Settings({ view, d, commit, offline }: AdminProps) {
 }
 export function Parent(p: AdminProps) {
   const [tab, set] = useState(0);
+  const count =
+    p.d.entries.filter((e) => e.state === "待确认").length +
+    p.d.contributions.filter((c) => latest(c).state === "待确认").length +
+    p.d.orders.filter((o) => o.state === "待批准" || o.state === "已批准")
+      .length;
   return (
     <>
       <header>
@@ -412,9 +456,11 @@ export function Parent(p: AdminProps) {
           "分类管理",
           "加分与明细",
           "设置与备份",
+          "记录扣分",
         ].map((v, i) => (
           <button key={v} aria-pressed={i === tab} onClick={() => set(i)}>
             {v}
+            {!i && <span aria-hidden="true"> {count}</span>}
           </button>
         ))}
       </div>
@@ -426,6 +472,8 @@ export function Parent(p: AdminProps) {
         )}
       {tab === 0 ? (
         <Inbox {...p} />
+      ) : tab === 6 ? (
+        <Deductions {...p} />
       ) : tab === 4 ? (
         <Credits {...p} />
       ) : tab === 5 ? (
