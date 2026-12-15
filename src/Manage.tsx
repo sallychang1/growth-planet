@@ -1,9 +1,11 @@
+import { ScoreInput, ScoreForm, scoreValue } from "./ScoreForm";
 import { useState } from "react";
 import { find, kinds, uid, type Task, type Reward } from "./model";
 import { Item, Modal, type Props } from "./common";
 type Table = "tasks" | "rewards" | "groups";
 const titles = { tasks: "任务", rewards: "奖励", groups: "分类" };
 export function Manage({ d, run, table }: Props & { table: Table }) {
+  const [quick, adjust] = useState("");
   const [editing, set] = useState(""),
     [remove, ask] = useState(""),
     [repeat, choose] = useState("每天");
@@ -67,14 +69,53 @@ export function Manage({ d, run, table }: Props & { table: Table }) {
               </button>
             </>
           )}
+          {"icon" in v && (
+            <button
+              onClick={() => adjust(quick === v.id ? "" : v.id)}
+              aria-expanded={quick === v.id}
+            >
+              改积分
+            </button>
+          )}
           <button
             onClick={() => {
+              adjust("");
               choose("repeat" in v ? v.repeat : "每天");
               set(v.id);
             }}
           >
             编辑
           </button>
+          {quick === v.id && "icon" in v && (
+            <ScoreForm
+              className="quick-score"
+              onSubmit={async (e) => {
+                const points = scoreValue(
+                  String(new FormData(e.currentTarget).get("points")),
+                );
+                const ok = await run(
+                  "points" in v
+                    ? { op: "task", value: { ...v, points } }
+                    : { op: "reward", value: { ...v, price: points } },
+                  v.name + "已保存为 " + points + " 分，已有记录保持原分值",
+                );
+                if (ok) adjust("");
+              }}
+            >
+              <label>
+                {"points" in v ? "获得积分" : "所需积分"}
+                <ScoreInput initial={"points" in v ? v.points : v.price} />
+              </label>
+              <div className="buttons">
+                <button type="button" onClick={() => adjust("")}>
+                  取消
+                </button>
+                <button className="primary" type="submit">
+                  确认保存
+                </button>
+              </div>
+            </ScoreForm>
+          )}
           {group && v.id !== "g3" && (
             <button onClick={() => ask(v.id)}>删除</button>
           )}
@@ -100,12 +141,14 @@ export function Manage({ d, run, table }: Props & { table: Table }) {
           title={(original ? "编辑" : "新增") + title}
           close={() => set("")}
         >
-          <form
+          <ScoreForm
+            className="editor"
             onSubmit={async (e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               const str = (k: string) => String(f.get(k) || "").trim();
-              const num = (k: string) => Number(str(k));
+              const num = (k: string) =>
+                k === "points" ? scoreValue(str(k)) : Number(str(k));
               const basic = { id: original?.id || uid(), name: str("name") };
               const base = {
                 ...basic,
@@ -124,7 +167,12 @@ export function Manage({ d, run, table }: Props & { table: Table }) {
                           standard: str("standard") || "完成和家长约定的内容",
                           group: str("group"),
                           repeat: repeat as Task["repeat"],
-                          days: f.getAll("days").map(Number),
+                          days: Array.from(
+                            e.currentTarget.querySelectorAll<HTMLInputElement>(
+                              'input[name="days"]:checked',
+                            ),
+                            (box) => Number(box.value),
+                          ),
                           limit: num("limit"),
                         },
                       }
@@ -140,6 +188,12 @@ export function Manage({ d, run, table }: Props & { table: Table }) {
                           weekly: num("weekly"),
                         },
                       },
+                group
+                  ? "分类已保存"
+                  : str("name") +
+                      "已保存为 " +
+                      num("points") +
+                      " 分，已有记录保持原分值",
               );
               if (ok) set("");
             }}
@@ -168,15 +222,7 @@ export function Manage({ d, run, table }: Props & { table: Table }) {
                   </label>
                   <label>
                     {table === "tasks" ? "获得" : "所需"}积分
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={99999}
-                      required
-                      name="points"
-                      defaultValue={task?.points || reward?.price}
-                    />
+                    <ScoreInput initial={task?.points ?? reward?.price} />
                   </label>
                 </div>
                 {table === "tasks" ? (
@@ -308,8 +354,12 @@ export function Manage({ d, run, table }: Props & { table: Table }) {
                 </label>
               </>
             )}
-            <button className="primary">保存</button>
-          </form>
+            <div className="savebar">
+              <button type="submit" className="primary">
+                保存
+              </button>
+            </div>
+          </ScoreForm>
         </Modal>
       )}
     </>

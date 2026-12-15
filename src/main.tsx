@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
-import { LockKeyhole } from "lucide-react";
+import {
+  LockKeyhole,
+  Orbit,
+  ListChecks,
+  Store,
+  ChartNoAxesColumn,
+} from "lucide-react";
 import { day } from "./model";
 import { lock, locked, read, save, touch, type View } from "./store";
 import { message } from "./common";
@@ -9,6 +15,7 @@ import { Setup, Unlock } from "./Setup";
 import { Tasks, Shop, Growth, Sidebar } from "./Child";
 import { Parent } from "./Parent";
 import "./style.css";
+import "./space.css";
 const channel =
   typeof BroadcastChannel === "function"
     ? new BroadcastChannel("growth-planet")
@@ -37,7 +44,7 @@ function FlyingStar() {
   }, []);
   return (
     <i className="flying" ref={star}>
-      <img src="./gem.png" alt="" />
+      ⭐
     </i>
   );
 }
@@ -191,15 +198,16 @@ function App() {
     <div className="app">
       <nav>
         <div className="brand">
-          <img src="./icon.png" alt="" />
+          <Orbit />
           成长<span>星球</span>
         </div>
         {!parent && (
           <div className="navlinks">
             {["今日任务", "愿望小铺", "我的成长"].map((label, i) => {
+              const Icon = [ListChecks, Store, ChartNoAxesColumn][i];
               return (
                 <button aria-pressed={page === i} key={i} onClick={() => go(i)}>
-                  <img className="glyph" src={"./nav" + i + ".png"} alt="" />
+                  <Icon />
                   {label}
                 </button>
               );

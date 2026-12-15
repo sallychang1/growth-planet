@@ -1,3 +1,4 @@
+import { ScoreInput, ScoreForm, scoreValue } from "./ScoreForm";
 import { ReviewExtra, ReviewHistory, Deductions } from "./Extras";
 import { latest } from "./model";
 import { Item } from "./common";
@@ -216,7 +217,7 @@ function Credits({ d, today, run }: Props) {
       <div className="grid">
         <article>
           <h3>临时加分</h3>
-          <form
+          <ScoreForm
             onSubmit={async (e) => {
               e.preventDefault();
               const el = e.currentTarget,
@@ -225,7 +226,7 @@ function Credits({ d, today, run }: Props) {
                 await run(
                   {
                     op: "bonus",
-                    points: Number(f.get("points")),
+                    points: scoreValue(String(f.get("points"))),
                     reason: String(f.get("reason")).trim(),
                   },
                   "加分已到账",
@@ -236,14 +237,14 @@ function Credits({ d, today, run }: Props) {
           >
             <label>
               积分
-              <input type="number" min={1} max={99999} name="points" required />
+              <ScoreInput />
             </label>
             <label>
               原因
               <input name="reason" maxLength={240} required />
             </label>
             <button className="primary">确认加分</button>
-          </form>
+          </ScoreForm>
         </article>
         <article>
           <h3>补记任务</h3>

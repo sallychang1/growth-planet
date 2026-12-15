@@ -17,7 +17,7 @@ export function Setup({ done }: { done: (v: View) => void }) {
           成长<span>星球</span>
         </h1>
         <p>完成任务，积攒积分，兑换心愿！</p>
-        <img src="./base.png" alt="草地上的方块小屋和树林" />
+        <img src="./base.png" alt="挥手的宇航员和积木火箭" />
       </section>
       <section className="setup card">
         <div className="steps">

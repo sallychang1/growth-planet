@@ -1,3 +1,4 @@
+import { ScoreInput, ScoreForm, scoreValue } from "./ScoreForm";
 import { useState } from "react";
 import {
   latest,
@@ -27,15 +28,7 @@ function Score({ label, value }: { label: string; value?: number }) {
   return (
     <label>
       {label}
-      <input
-        type="number"
-        inputMode="numeric"
-        name="points"
-        required
-        min="1"
-        max="99999"
-        defaultValue={value}
-      />
+      <ScoreInput initial={value} />
     </label>
   );
 }
@@ -53,7 +46,7 @@ export function ExtraForm({
   return (
     <Modal title="申请额外加分" close={close}>
       {v?.note && <p className="warn">家长提醒 · {v.note}</p>}
-      <form
+      <ScoreForm
         onSubmit={async (e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -64,7 +57,7 @@ export function ExtraForm({
                 id,
                 version: c?.versions.length ?? 0,
                 reason: String(f.get("reason")),
-                points: Number(f.get("points")),
+                points: scoreValue(String(f.get("points"))),
               },
               "已提交，等待家长确认",
             )
@@ -85,7 +78,7 @@ export function ExtraForm({
         <Score label="希望获得多少积分" value={v?.points} />
         <small>最终积分由家长确认</small>
         <button className="primary">{c ? "重新提交" : "提交申请"}</button>
-      </form>
+      </ScoreForm>
     </Modal>
   );
 }
@@ -235,16 +228,16 @@ export function ReviewExtra({
           )}
       </details>
       {version > 1 && <Versions c={c} />}
-      <form
-        onSubmit={(e) => {
+      <ScoreForm
+        onSubmit={async (e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
-          run(
+          await run(
             {
               op: "decide",
               id,
               version,
-              points: Number(points),
+              points: scoreValue(String(f.get("points"))),
               decision: "已批准",
               note: String(f.get("note")).trim(),
               group: String(f.get("group")),
@@ -256,15 +249,7 @@ export function ReviewExtra({
         <div className="pair">
           <label>
             本次核定积分
-            <input
-              type="number"
-              min="1"
-              max="99999"
-              required
-              name="points"
-              value={points}
-              onChange={(e) => score(e.target.value)}
-            />
+            <ScoreInput value={points} onChange={score} />
           </label>
           <Group d={d} />
         </div>
@@ -274,7 +259,7 @@ export function ReviewExtra({
             name="note"
             maxLength={240}
             placeholder={
-              Number(points) !== v.points
+              scoreValue(points) !== v.points
                 ? "分值有调整，可以告诉孩子原因"
                 : "给孩子留一句话"
             }
@@ -289,7 +274,7 @@ export function ReviewExtra({
           </button>
           <button className="primary">批准加分</button>
         </div>
-      </form>
+      </ScoreForm>
       {decision && (
         <Reason
           title={decision}
@@ -358,7 +343,7 @@ function RuleForm({
 }) {
   return (
     <Modal title="编辑扣分规则" close={close}>
-      <form
+      <ScoreForm
         onSubmit={async (e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -369,7 +354,7 @@ function RuleForm({
                 ...r,
                 name: String(f.get("name")).trim(),
                 trigger: String(f.get("trigger")).trim(),
-                points: Number(f.get("points")),
+                points: scoreValue(String(f.get("points"))),
                 group: String(f.get("group")),
               },
             })
@@ -390,7 +375,7 @@ function RuleForm({
           <textarea name="trigger" maxLength={240} defaultValue={r.trigger} />
         </label>
         <button className="primary">保存规则</button>
-      </form>
+      </ScoreForm>
     </Modal>
   );
 }
@@ -403,14 +388,14 @@ export function Deductions({ d, run }: Props) {
   const rules = d.presets.filter((p) => p.status === "启用"),
     r = rules.find((p) => p.id === preset);
   const { available } = totals(d),
-    n = Number(points),
+    n = scoreValue(points),
     valid = Number.isInteger(n) && n > 0 && n <= 99999 && n <= available;
   return (
     <>
       <div className="grid">
         <article>
           <h3>记录扣分</h3>
-          <form
+          <ScoreForm
             key={id}
             onSubmit={async (e) => {
               e.preventDefault();
@@ -470,16 +455,7 @@ export function Deductions({ d, run }: Props) {
             )}
             <label>
               本次扣分值
-              <input
-                name="points"
-                type="number"
-                inputMode="numeric"
-                required
-                min="1"
-                max="99999"
-                value={points}
-                onChange={(e) => score(e.target.value)}
-              />
+              <ScoreInput value={points} onChange={score} />
             </label>
             <label>
               具体说明（可选）
@@ -500,7 +476,7 @@ export function Deductions({ d, run }: Props) {
             <button className="danger" disabled={!valid}>
               确认扣除 {valid ? n : "—"} 分
             </button>
-          </form>
+          </ScoreForm>
         </article>
         <article>
           <header>

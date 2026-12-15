@@ -1,211 +1,130 @@
-"""Generate original pixel landscapes and inventory sprites for the app."""
 from PIL import Image, ImageDraw
-from random import Random
-
-rng = Random(831)
-pick = rng.choice
-num = rng.randint
-ink = '382c2a'
-wood = '88482c'
-gold = 'ffc44a'
-
-
-def canvas(w, h):
-    global im, draw
-    im = Image.new('RGBA', (w, h))
-    draw = ImageDraw.Draw(im)
-
-
-def box(x, y, w, h, c):
-    draw.rectangle((x, y, x+w-1, y+h-1), '#'+c)
-
-
-def save(file, size=None):
-    pic = im.resize((size, size), Image.Resampling.NEAREST) if size else im
-    pic.save('public/'+file+'.png', optimize=True)
-
-
-def tree(x, y, k):
-    box(x-k, y-9*k, 2*k, 9*k, '69402e')
-    box(x-k, y-6*k, k, 6*k, 'a46538')
-    for dx, dy, w, h in [(-5,-10,10,4),(-4,-12,8,4),(-2,-13,5,2)]:
-        for i in range(w):
-            for j in range(h):
-                shade = min(5, j+(i>w*.62)+(dy==-10)+num(0,1))
-                box(x+(i+dx)*k,y+(dy+j)*k,k,k,
-                    ['c6e85a','92cb3c','72af32','489730','308236','276333'][shade])
-
-
-def house(x,y,k):
-    def b(i,j,w,h,c):
-        box(x+i*k,y+j*k,w*k,h*k,c)
-    b(13,-16,3,7,'74604d')
-    b(12,-16,5,1,'b9ac87')
-    for i in range(4):
-        b(14+i*2,-19-i*2,i+2,2,'fffce7')
-    b(0,-8,19,8,'693524')
-    for j in range(7):
-        b(1,j-7,17,1,['d5954a','ecaf60'][j%2])
-    for i in range(8):
-        b(i-2,-8-i,23-2*i,2,'673024')
-        b(i-2,-9-i,23-2*i,1,'a2442b')
-        b(i-2,-9-i,1,1,'ffab42')
-        for n in range(1,22-2*i):
-            b(i-2+n,-9-i,1,1,pick(['dd5425','de692a','b84323','ed7430']))
-    for i in [0,7,11,18]:
-        b(i,-7,1,7,wood)
-    b(8,-5,3,5,'7b4428')
-    b(8,-2,1,1,gold)
-    for i in [2,13]:
-        b(i,-6,4,5,wood)
-        b(i,-5,4,3,'fff391')
-        b(i+2,-5,1,3,'f1b443')
-        b(i,-4,4,1,'f1b443')
-    b(-1,-1,8,1,'92765b')
-    b(12,-1,8,1,'92765b')
-
-
-def scene(w,h,close):
-    canvas(w,h)
-    floor=h*3//4
-    for y in range(h):
-        t=min(1,y/floor)
-        box(0,y,w,1,'%02x%02x%02x'%(int(91+133*t),int(182+68*t),int(247-9*t)))
-    box(w//3,7,16,16,'fffdd3')
-    box(w//3+2,9,12,12,'fff6a0')
-    for x in range(-16,w,55):
-        y=num(3,floor//3)
-        for i in range(5):
-            a=x+i*8
-            box(a,y-num(1,4) - (4 if i in [1,2] else 0),8,9,'fbffff')
-            box(a,y+3,8,4,'fbffff')
-            box(a,y+7,8,2,'d9f4ff')
-    for n, colors in enumerate([['86c7ce','9ed5d9'],['68b89b','77c6a6'],['55a55a','65b663']]):
-        for x in range(-15,w+50,34):
-            height=num(4,9)-n*2
-            for i in range(-7,8):
-                a=(height-max(0,abs(i)-1))*5
-                if a>0: box(x+i*5,floor-a,5,a,colors[i<0])
-    box(0,floor,w,h-floor,'87c53e')
-    for i in range(w//2):
-        box(num(0,w),num(floor,h),num(1,7),2,pick(['b1d845','76b238','9dd345']))
-    for i in range(0,w,20):
-        if abs(i-w//2)>24: tree(i,floor+num(0,6),num(1,2))
-    for i in range(h-floor):
-        box(w//2-5-i//2,floor+i,10+i,1,pick(['f7c96a','fadd8e','efbb60']))
-    house(w//2-19,floor+1,2)
-    if close:
-        house(32,floor,1)
-        house(w-50,floor,1)
-        for x in range(0,w,7):
-            if abs(x-w//2)>18:
-                box(x,floor+6,2,8,wood)
-                box(x,floor+6,2,6,'edab50')
-                box(x,floor+9,7,2,'b37232')
-    for x in [6, w-7, w//2-41,w//2+41]:
-        tree(x,floor+15,3 if close else 5)
-    for i in range(w//4):
-        x=num(0,w)
-        if abs(x-w//2)<22: continue
-        y=num(floor+11,h)
-        box(x,y,1,4,'3d9132')
-        box(x-1,y+1,3,1,'53942e')
-        if num(0,2)==0:
-            box(x-1,y-1,3,2,pick(['fff27b','fffef0','f75044']))
-    if not close:
-        for x in range(0,w,6):
-            y=h-8-num(0,1)*2
-            box(x,y,6,10,pick(['8f532e','ab6742','79482c']))
-            box(x,y,6,4,'417529')
-            box(x,y-2,6,4,pick(['689d21','75ba32']))
-            box(x,y-2,6,1,'b4df47')
-
-
-scene(320,200,False)
+import random, math, os
+os.makedirs('public',exist_ok=True)
+random.seed(27)
+def start(w,h):
+ global im,d
+ im=Image.new('RGBA',(w,h))
+ d=ImageDraw.Draw(im)
+def rect(x,y,w,h,c):
+ d.rectangle((x,y,x+w-1,y+h-1),fill='#'+c)
+def ellipse(x,y,w,h,c):
+ d.ellipse((x,y,x+w-1,y+h-1),fill='#'+c)
+def poly(p,c):d.polygon(p,fill='#'+c)
+def save(name):im.save('public/'+name+'.png')
+ink='111c48'
+white='fffdf6'
+def star(x,y,s,c='fff7b4'):
+ rect(x-s,y,s*2+1,1,c);rect(x,y-s,1,s*2+1,c)
+ if s>2:rect(x-1,y-1,3,3,c);rect(x,y,1,1,white)
+def planet(x,y,r):
+ ellipse(x-r,y-r,r*2,r*2,'6060c5')
+ ellipse(x-r,y-r,r*2-3,r*2-4,'bf73e6')
+ ellipse(x-r+2,y-r+1,r*2-6,r*2-8,'ed95ea')
+ for k in range(-r+3,r-3,5):
+  a=int(math.sqrt(r*r-k*k))-2
+  rect(x-a,y+k,max(2,a),2,'cc75dd')
+ for s in range(-2,3):
+  for t in range(0,181):
+   v=math.pi*t/180
+   u=int((r*1.7)*math.cos(v))
+   b=int(r*.35*math.sin(v)-u*.33)
+   rect(x+u,y+b+s,1,1,'fff6b2' if s<=0 else 'f5aa83')
+   if abs(u)>r-1:rect(x+u,y+int(-r*.35*math.sin(v)-u*.33)+s,1,1,'ffcf9b')
+start(560,350)
+colors=['0b1644','152c70','3057a6','5998da','76d6f6']
+for y in range(350):
+ v=y/350*4;i=int(v);f=v-i
+ c=''.join('%02x'%int(int(colors[i][k:k+2],16)*(1-f)+int(colors[i+1][k:k+2],16)*f) for k in (0,2,4))
+ rect(0,y,560,1,c)
+for i in range(440):
+ x=random.randrange(560);y=random.randrange(288)
+ if i%13==0:star(x,y,random.randint(1,3),random.choice(['85bcff','fff8cb','ffffff']))
+ else:rect(x,y,1,1,random.choice(['639bee','91ccff','7795e5','fffcdc']))
+for x,y in [(156,34),(504,130),(51,172)]:
+ for t in range(26):rect(x+t,y-t//2,2,1,'547adb' if t>9 else '94cfff')
+ star(x,y,2)
+planet(52,49,16)
+ellipse(514,29,21,21,'669ef4');ellipse(514,29,18,18,'8de9f4')
+rect(515,36,9,2,'46b4e6');rect(523,41,7,2,'46b4e6')
+for i in range(28):
+ x=random.randrange(560);y=random.randint(227,335)
+ for j in range(6):
+  h=random.randint(2,10)
+  rect(x+j*6,y-h,random.randint(7,26),h,'77b5eb')
+for y,c,hi in [(307,'477ec4','5695d5'),(324,'285195','3871b6'),(350,'132d68','205396')]:
+ for x in range(0,560,8):
+  h=int(18+13*math.sin(x/24+y)+10*math.sin(x/10)+random.randint(0,7))
+  rect(x,y-h,8,100,c);rect(x,y-h,8,2,hi)
 save('sky')
-scene(240,80,True)
+def sprite(rows,pal):
+ for y,row in enumerate(rows):
+  for x,k in enumerate(row):
+   if k in pal:rect(x,y,1,1,pal[k])
+p={'#':ink,'w':white,'b':'b0d4ee','g':'5e80b2','o':'ff963d','y':'ffda67','n':'183264','c':'49dbff','s':'2871b4','r':'f16a45','p':'fc9faa','a':'54ce71','l':'aff679','d':'239781'}
+faces=[
+['......##########......','....##wwwwwwwwww##....','...#wwwwwwwwwwwwbb#...','..#wwwwwwwwwwwwwwbb#..','..#www##########wbb#..','.#ww##yyyyyyyyyy##bb#.','.#w#yo##########oy#b#.','##w#o#ssccsnnnnn#o#b##','#bw#o#swwsnnnnnn#o#bg#','#bw#o#swsnnnnnnn#o#bg#','#gw#o#nnnnnnnnnn#o#gg#','##b#o#nnnccnnccn#o#g##','.#b#o#nnnccnnccn#o#g#.','..#b#o##########o#g#..','..#bb#oooooooooo#gg#..','...#bb##########gg#...','....##bbbbbbbbgg##....','......##########......'],
+['.........####.........','.........#yy#.........','.........#oo#.........','..........##..........','...################...','..#ccccccccccccccss#..','..#cwwwwwwwwwwwwbbs#..','.##ww###########wbb##.','#s#w#nnnnnnnnnnn#wb#s#','#c#w#nnccnnnccnn#wb#c#','#c#w#nnccnnnccnn#wb#c#','#s#w#nnccnnnccnn#wb#s#','.##w#nnnnncnnnnn#wb##.','..#bw###########wbb#..','..#bbwwwrrrrwwwbbbg#..','...##bbbbbbbbbbgg##...','.....############.....'],
+['..##..............##..','..#o##..........##o#..','..#oyo##########oyo#..','..#opoyyoyyoyyoyopo#..','..#ooyyyoyyoyyoyyoo#..','.#oyyyyyoyyoyyyyyyoo#.','.#oyyyyyyyyyyyyyyyoo#.','#oyyyyyyyyyyyyyyyyyoo#','#oyyy##yyyyyyyy##yyoo#','#oyyy##yyyywwyy##yyoo#','#oyyy##yywwwwww##yyoo#','#oyppyywwwrwwrwwwppoo#','.#ooowwwww####wwwwwo#.','..#oowwwwwwwwwwwwwb#..','...##bbbbbbbbbbbg##...','.....############.....'],
+['...........###........','.......###.#o#..###...','.......#ro#######o#...','....####llllllllll##..','....#o#lllaaaaaaall#..','...###lllaaaaaaaaaa##.','...#lllaaaaaaaaaaaaa#.','..##llaa###aaaaa###a#.','..#llaaa###aaaaa###a#.','..#laaaa###aaaaa###a#.','..#laaaaaaaaaaaaaaaa#.','..#daaaaayyyyyyyyyyy#.','..#ddaaayy#yyyyyy#yy#.','...#ddayyyyyyyyyyyyy#.','....##dyyyyyyyyyyyy#..','......#############...']]
+for i,rows in enumerate(faces):
+ start(22,18);sprite(rows,p);save('face'+str(i))
+start(192,192);rect(0,0,192,192,'2464dc')
+im.alpha_composite(Image.open('public/face0.png').resize((154,126),0),(19,33));save('icon')
+im.resize((512,512),0).save('public/icon512.png')
+start(222,151)
+# terraced floating island
+for x in range(12,210,6):
+ top=91+int(abs(x-110)*.16)//3*3
+ depth=int((101-abs(x-110))*.33)+random.choice([3,7,12,17])
+ rect(x,top,6,depth,ink)
+ for j in range(0,depth-4,4):
+  rect(x+1,top+j,5,4,random.choice(['404374','343265','483960','574269'] if j>11 else ['99614f','874850','b46a48']))
+for x,y,w in [(9,91,46),(31,81,51),(62,87,113),(159,84,38),(185,92,27),(19,99,57),(65,103,104),(151,98,48)]:
+ rect(x-1,y-1,w+2,12,ink);rect(x,y,w,10,'277d67');rect(x,y,w,7,'41b84e');rect(x,y,w,4,'8de84e');rect(x,y,w,1,'d3ff84')
+ for k in range(0,w-3,4):
+  rect(x+k,y+4,3,random.randint(1,6),'4ac748');rect(x+k,y+1,2,1,'c2ff69')
+for x,y in [(35,121),(173,125),(10,114),(191,113),(74,132)]:
+ rect(x,y,6,6,ink);rect(x,y,5,4,'886359');rect(x,y,5,2,'a67762')
+def tree(x,y,s):
+ rect(x-3,y-19,7,20,ink);rect(x-2,y-19,5,19,'73463e');rect(x-2,y-14,2,14,'d28b45')
+ for r,b in [(s,12),(s-3,21),(s-6,28)]:
+  rect(x-r-1,y-b-10,2*r+3,13,ink);rect(x-r,y-b-9,2*r+1,11,'148866');rect(x-r,y-b-9,2*r-3,8,'38c452');rect(x-r,y-b-9,2*r-5,3,'9bf455')
+  for k in range(6):rect(x+random.randint(-r,r-3),y-b-random.randint(0,7),2,2,'259f55')
+tree(40,82,13);tree(188,88,11)
+# rocket
+for side in [-1,1]:
+ x=148+side*14
+ poly([(x,59),(x+side*10,74),(x+side*10,90),(x,85)],ink)
+ poly([(x,62),(x+side*8,75),(x+side*8,87),(x,82)],'ed4d47')
+ rect(x+(3 if side==1 else -5),75,2,8,'ff9870')
+rect(138,82,21,9,ink);rect(140,84,17,5,'6a82a5')
+for y in range(15,84):
+ r=min(15,(y-15)//2+1,12+(84-y)//3)
+ rect(148-r,y,2*r+1,1,ink)
+ if y>17:
+  rect(150-r,y,2*r-3,1,'ff594d' if y<39 or y>76 else 'f7fbff')
+  rect(148+r-4,y,4,1,'c63149' if y<39 or y>76 else '91b7e0')
+  if r>6:rect(152-r,y,2,1,'ffafa1' if y<39 or y>76 else 'd5edff')
+for r,c in [(10,ink),(8,'ffb736'),(7,ink),(6,'2567b8'),(5,'4bd9fa')]:ellipse(148-r,53-r,r*2+1,r*2+1,c)
+rect(145,50,3,2,white);rect(143,53,2,2,white)
+rect(134,72,28,2,'42669e')
+# flag
+rect(60,46,2,43,ink);rect(60,46,1,43,white);rect(60,46,18,12,'ff873c');rect(60,46,19,10,'ffcb37');star(69,51,3,white)
+# space explorer
+ellipse(65,95,64,6,'279759')
+def box(x,y,w,h,c,b):
+ rect(x,y,w,h,ink);rect(x+2,y+2,w-4,h-4,b);rect(x+2,y+2,w-6,h-7,c)
+box(78,62,36,24,'6482ab','435485')
+for x in (82,100):
+ box(x,81,14,16,white,'89b5df');box(x-2,91,17,8,white,'89b5df')
+box(71,68,14,18,white,'85a7d8')
+box(68,79,14,11,'f5a336','e67938')
+box(108,66,15,14,white,'9bb7da');box(117,59,13,15,white,'9bb7da')
+box(117,52,14,12,'ffca46','fb8c38');rect(120,50,3,6,'ffbd32');rect(125,49,3,6,'ffbd32')
+box(80,60,33,27,white,'a4c7ec');box(87,69,19,12,'4864a3','354879');rect(90,72,7,3,'5debff');rect(100,72,3,3,'ff7755')
+im.alpha_composite(Image.open('public/face0.png').resize((66,54),0),(62,15))
+for x,y in [(27,96),(51,94),(174,96),(59,100),(200,92),(105,108)]:
+ rect(x,y-4,2,5,'239663');rect(x-2,y-6,5,3,'ff923d');rect(x,y-7,2,4,'ffe45d')
+for x,y in [(32,30),(109,7),(175,29),(204,55),(8,78),(129,25),(58,137),(156,140)]:star(x,y,3)
 save('base')
-canvas(16,16)
-box(0,0,16,16,ink)
-for x in range(1,15):
-    for y in range(1,15):
-        box(x,y,1,1,pick(['ae6635','945028','d79357']) if y>5+x%3 else pick(['6faa24','548a28','99c835']))
-box(1,1,14,2,'bded4f')
-box(1,13,14,2,'754125')
-save('icon',192)
-save('icon512',512)
-
-for i,color in enumerate(['fcf2d6','a7d3de','ffb043','83c84c']):
-    canvas(20,20)
-    def frame(x,y,w,h,c):
-        box(x,y,w,h,ink)
-        box(x+1,y+1,w-2,h-2,c)
-    frame(2,4,16,14,color)
-    if i==0:
-        frame(4,2,12,5,'fff8d9')
-        frame(3,6,14,9,'28567e')
-        box(4,7,10,1,'56b6de')
-        box(4,15,12,2,'adbcc5')
-    if i==1:
-        frame(0,8,3,6,'ed903f')
-        frame(17,8,3,6,'ed903f')
-        box(9,1,2,4,ink)
-        frame(8,0,4,4,'ff9052')
-        frame(4,7,12,8,'2a485e')
-    if i==2:
-        for x in [2,13]:
-            frame(x,1,5,6,color)
-            box(x+1,3,3,3,'fa8161')
-        box(3,6,14,4,color)
-        box(7,12,6,5,'fff0bb')
-        box(9,12,2,2,ink)
-    if i==3:
-        for x in [4,8,12]:
-            frame(x,1,3,4,'ff9147')
-        frame(3,12,14,6,'d2ed84')
-        box(6,13,2,2,ink)
-        box(12,13,2,2,ink)
-    for x in [6,12]:
-        box(x,9,2,3,'9cfaff' if i<2 else ink)
-        box(x,9,1,1,'ffffff')
-    save('face'+str(i))
-
-# Inventory art, one character per pixel
-colors=dict(k=ink,b='855333',o='e99138',y='ffd65b',w='fffeed',r='d74c35',p='ff9174',d='354453',a='6195ba',c='9ce5ff',g='399544',l='9cdb48',s='d8ceb6',t='00986f',e='3ce08e',f='89ffcf',v='9166bf')
-def sprite(name, rows):
-    canvas(16,16)
-    rows=rows.split()
-    x=(16-max(map(len,rows)))//2
-    for j,row in enumerate(rows):
-        for i,char in enumerate(row):
-            if char in colors:
-                box(x+i,(16-len(rows))//2+j,1,1,colors[char])
-    save(name)
-
-sprite('gem','..kkkkkk.. .kffffffk. kffeeeeefk kfewweeeek kfeweeeetk kteeeeettk .kteettkt. ..kttttk.. ...kttk... ....kk....')
-items=[
-'.kkkkkkkk.. krrrrrrrkk. kprwwwwkrk. kprrrrrkrk. kprrrrrkrk. kprrrrrkrk. kprrrrrkrk. kkkkkkkkrk. kwwwwwwskk. krrrrrrrk.. .kkkkkkk...',
-'.........kk. ........kppk .......kprrk ......ksbrk. .....kyysk.. ....kyyok... ...kyyok.... ..kyyok..... .kwyok...... .kssk....... .kdk........ kk..........',
-'...kkkkk... ..kb...bk.. .kkkkkkkkk. koccccccaak kocwccccaak koccccccaak kaddddddddk kacyyyyycak kacyoooycak kacyyyyoaak .kkkkkkkkk.',
-'k.k.k....kk k.k.k...kwk kkkkk..kwwk .kkk...kwwk ..k....kwwk ..k....kkkk ..k......kk ..k......kk ..k......kk ..k......kk',
-'...ddddd... .ddwwwwwdd. .ddwwwwwdd. dwwdwwwdwwd dwwwdddwwwd dwwwdddwwwd dwwdddddwwd .ddwwwwwdd. .ddwwwwwdd. ...ddddd...',
-'...yoy... .oyyyyyo. .yykkkyy. oyykbkyyo .yykkkyy. .oyyyyyo. ...ygy... ggg.g.... .glgg.ggg ...ggglg. ....g....',
-'..kkk...... .krrk...... krrrk..kk.. krprrkkrrk. krprrdwwrk. krrrwwrrrkk krrwrrrroork kkkkkkkkkkkk kwwwwwwwwwwk .kkkkkkkkkk.',
-'...kkk..... ..kyyk..... .kyyok..... kyyok...... kywok...... kyyok.....k kyyook...ky .kyyoookkyk .kyyyyyyyk. ..koyyyyk.. ...kkkkk...',
-'.........kk ........kbk .......kbk. ......kbk.. .....kbk... ...kkbk.... ..krrk..... .kyyrk..... kyyoyyk.... kyoyyk..... .kkkk......',
-'.......kkk.. ..kkk..k.... ...k..krk... ...krk..k... .kkkrkk.kkk. kwwkkrkkwwwk kwkwwkkkwkwk kwwwk..kwwwk .kkk....kkk.',
-'...kkkkk... .kkwwwwwkk. kwrrwwllwwk kwrrwwllwwk kwwwwwwwwwk kwyywwkkwwk kwyywk..kwk .kwwak..kk. ..kkk......',
-'..kkkkkkkk.. .kccwwwwaak. kccddwwwwaak kcdDDDwwrgak kccddwwywaak kcaakkkkaack kcak....kack kkk......kkk'.replace('D','d'),
-'..k.....k.. ...k...k... kkkkkkkkkkk kdddddddddk kdcwccccdak kdccccccdrk kdccccccdyk kdaaaaaadak kdddddddddk kkkkkkkkkkk ..kk...kk..',
-'...kkkkk... ..kyyyyok.. .kyywwyyok. kywyoooyyok kywyoyooyok kyyyooooyok kyyyoyooyok koyyoooyook .koyyyyook. ..koooook.. ...kkkkk...',
-'...kkkkk... .kkyoyyykk. .kyybyyyok. kyoyyyybyyk kybyybyyyok kooyyyyybok kyybyoyyyok .koyyyyook. .kkoobooak. ...kkkkk...',
-'..kkk..kkk.. ..krk..krk.. kkkkkkkkkkkk kpppppppprrk krrrrrrrrbbk kkkkkkkkkkkk .kcck..kcck. kkkkkkkkkkkk kccccccccaak kaaaaaaaaddk kkkkkkkkkkkk',
-'.....kk..... ....krrk.... ...krpprk... ...kwwwwk... ...kwccwk... ..rkwccwkr.. .rrkwwwwkrr. .r.kkkkkk.r. ....oyyo.... .....oo.....',
-'.....k..... ....kyk.... ....kyk.... kkkkyyykkkk kywyyyyyyok .koyyyyyok. ..kyyyyyk.. ..kyyyyok.. .kyykkyo ok.'.replace('yo ok','yook'),
-'..kkk.kkk.. .krprkrprk. ..kkkrkkk.. kkkkkkkkkkk kyyyrrryyyk kkkkkkkkkkk .koyrrryok. .koyrrryok. .koyrrryok. .kkkkkkkkk.'
-]
-for i, rows in enumerate(items):
-    sprite('item'+str(i),rows)
-sprite('nav0','...kkkkk... .kkboookkk. kyykkkkkyyk kywwwwwwwok kywrwdddwok kywwwwwwwok kywrwdddwok kywwwwwwwok kywrwdddwok kywwwwwwwok kyyyyyyyyok kkkkkkkkkkk')
-sprite('nav1','..kkkkkkkk.. .koyyyyyyok. koooobbbooook kkkkkkkkkkkk kyyyyyyyyyyk kbbbkyykbbbk koookkkkoook kooobbbboook kbbbbbbbbbbk kkkkkkkkkkkk')
-sprite('nav2','.....k..... ....krk.... ...krrrk... ..krroork.. .krrooorrk. krryyyyyrrk .kwoowwwok. .kwwkkwcok. .kwwkbwwok. .kwwkbwwok. .kkkkkkkkk.')

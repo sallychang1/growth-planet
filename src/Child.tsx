@@ -3,7 +3,7 @@ import { Extras, ExtraForm } from "./Extras";
 import { latest } from "./model";
 import { isIncome } from "./ledger";
 import { useState } from "react";
-import { Ticket, Check, Star } from "lucide-react";
+import { Heart, Ticket, Check, Star } from "lucide-react";
 import { day, weekday, find, type Data, type Order, type Entry } from "./model";
 import { scheduled, slots } from "./tasks";
 import { blocked } from "./rewards";
@@ -55,7 +55,7 @@ export function Sidebar({
       </section>
       <section className="card wish">
         <h3>
-          <img className="glyph" src="./nav1.png" alt="" />
+          <Heart fill="#ff8293" color="#e85472" />
           当前愿望
         </h3>
         {target ? (
@@ -103,6 +103,7 @@ export function Sidebar({
           </button>
         )}
       </section>
+      <img className="mini" src="./base.png" alt="太空伙伴" />
     </aside>
   );
 }
@@ -207,92 +208,50 @@ export function Tasks({ d, today, run }: Props) {
           </button>
         ))}
       </div>
-      <div className="task-list">
+      <div className="grid task-list">
         {list.map((t) => {
           const records = slots(d, t, today),
             done = records.filter((e) => e.state === "已完成").length;
-          const single =
-            records.length === 1 && t.limit === 1 ? records[0] : undefined;
-          const changed =
-            single &&
-            (single.date !== today ||
-              single.name !== t.name ||
-              single.standard !== t.standard ||
-              single.points !== t.points);
           return (
-            <article key={t.id} className="task-row" data-state={single?.state}>
-              <div className="task-main">
-                <Item icon={t.icon} />
-                <div className="desc">
-                  <h3>
-                    {t.name}{" "}
-                    {t.limit > 1 && (
-                      <small>
-                        完成 {done}/{t.limit} 次
-                      </small>
-                    )}
-                  </h3>
-                  <p>{t.standard || "完成和家长约定的内容"}</p>
-                  {changed && (
+            <article className="task-card" key={t.id}>
+              <header>
+                <span className="emoji">{t.icon}</span>
+                <Points n={t.points} />
+              </header>
+              <h3>{t.name}</h3>
+              <p>{t.standard || "完成和家长约定的内容"}</p>
+              <small>
+                {find(d.groups, t.group).name} ·{" "}
+                {t.limit > 1
+                  ? "已完成 " + done + " / " + t.limit + " 次"
+                  : !records.length
+                    ? "未完成"
+                    : t.repeat}
+              </small>
+              {records.map((e) => (
+                <div key={e.id}>
+                  {(e.date !== today ||
+                    e.name !== t.name ||
+                    e.standard !== t.standard ||
+                    e.points !== t.points) && (
                     <p>
-                      提交时 · {single.date} · {single.name} · {single.standard}
+                      {e.date} 提交时 · {e.name} · {e.standard} · {e.points} 分
                     </p>
                   )}
-                  {single?.reason && (
-                    <p className="hint">家长提醒 · {single.reason}</p>
-                  )}
+                  <EntryActions e={e} run={run} />
                 </div>
-                <Points n={single?.points ?? t.points} />
-                <div className="action">
-                  {single && (
-                    <div className="status">
-                      <b>{single.state}</b>
-                      {single.state === "待确认" ? (
-                        <button
-                          onClick={() =>
-                            run({ op: "withdraw", id: single.id }, "已撤回")
-                          }
-                        >
-                          撤回
-                        </button>
-                      ) : single.state !== "已完成" ? (
-                        <button
-                          onClick={() =>
-                            run(
-                              { op: "retry", id: single.id },
-                              "已提交，等待家长确认",
-                            )
-                          }
-                        >
-                          重新提交
-                        </button>
-                      ) : (
-                        <Check />
-                      )}
-                    </div>
-                  )}
-                  {records.length < t.limit && (
-                    <button
-                      className="primary"
-                      onClick={() =>
-                        run({ op: "submit", id: t.id }, "已提交，等待家长确认")
-                      }
-                    >
-                      <Check size={19} />
-                      我完成了
-                    </button>
-                  )}
-                </div>
-              </div>
-              {!single &&
-                records.map((e) => (
-                  <div key={e.id}>
-                    <small>
-                      {e.date} · {e.name} · {e.standard}
-                    </small>
-                    <EntryActions e={e} run={run} />
-                  </div>
-                ))}
+              ))}
+              {records.length < t.limit && (
+                <button
+                  className="primary"
+                  onClick={() =>
+                    run({ op: "submit", id: t.id }, "已提交，等待家长确认")
+                  }
+                >
+                  <Check size={19} />
+                  我完成了
+                </button>
+              )}
             </article>
           );
         })}
@@ -396,7 +355,9 @@ export function Shop({ d, today, run }: Props) {
                   key={v.id}
                 >
                   <header>
-                    <Item icon={v.icon} />
+                    <span className="emoji">
+                      <Item icon={v.icon} />
+                    </span>
                     {chosen && <b className="tag">当前愿望</b>}
                     <Points n={v.price} />
                   </header>
@@ -547,7 +508,7 @@ export function Growth({ d, today, run }: Props) {
   return (
     <>
       <h2>我的成长</h2>
-      <img className="home" src="./base.png" alt="我的方块家园" />
+
       <div className="stats">
         <strong>
           累计获得 <Points n={totals(d).earned} />

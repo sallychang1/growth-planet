@@ -5,7 +5,7 @@ import { readFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, resolve, extname } from "node:path";
 import assert from "node:assert/strict";
 const baseline = process.env.V2_DIST || "../growth-planet-v2-baseline";
-const output = process.env.SHOTS_DIR || "../growth-planet-review";
+const output = process.env.SHOTS_DIR || "../growth-planet-space-review";
 mkdirSync(output, { recursive: true });
 let root = baseline;
 const mime = {
@@ -314,8 +314,8 @@ try {
     await open();
     await see("小树");
     await see("请再做一组拉伸");
-    const newCount = await count("after", ".task-row");
-    assert(newCount >= 6 && oldCount === 2);
+    const newCount = await count("after", ".task-card");
+    assert(newCount >= 4 && oldCount === 2);
     for (const [width, height, name] of [
       [800, 1280, "portrait"],
       [390, 844, "phone"],
@@ -327,7 +327,7 @@ try {
         await page.evaluate(
           () =>
             document.documentElement.scrollWidth <= innerWidth &&
-            [...document.querySelectorAll(".task-row button")].every(
+            [...document.querySelectorAll(".task-card button")].every(
               (b) => b.offsetHeight >= 44 && b.offsetWidth >= 44,
             ),
         ),

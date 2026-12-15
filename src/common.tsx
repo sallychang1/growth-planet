@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { Star, X } from "lucide-react";
 import { avatars, type Data } from "./model";
 import { type Action } from "./rules";
 export type Run = (action: Action, msg?: string) => Promise<boolean>;
@@ -15,36 +15,15 @@ export const dateLabel = (date: string) =>
 export function Points({ n }: { n: number }) {
   return (
     <span className="points">
-      <img src="./gem.png" alt="" />
-      {n} 积分
+      <Star fill="#ffd540" stroke="#e9910a" size={21} />
+      {n}
     </span>
   );
 }
 export function Item({ icon }: { icon: string }) {
-  const index = [
-    "📚",
-    "✏️",
-    "🎒",
-    "🍽️",
-    "⚽",
-    "🌻",
-    "🏃",
-    "🌙",
-    "🧹",
-    "🚲",
-    "🎨",
-    "🎮",
-    "📺",
-    "🪙",
-    "🍪",
-    "🧱",
-    "🚀",
-    "⭐",
-    "🎁",
-  ].indexOf(icon === "📝" ? "✏️" : icon);
   return (
-    <span className="item">
-      {index < 0 ? icon : <img src={"./item" + index + ".png"} alt="" />}
+    <span aria-hidden="true">
+      {icon === "🪙" ? "💰" : icon === "🧱" ? "🎁" : icon}
     </span>
   );
 }

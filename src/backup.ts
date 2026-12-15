@@ -55,8 +55,8 @@ export function validate(input: unknown) {
       tasks.has(e.taskId) &&
         e.events[0].at === e.created &&
         e.events[0].status === "待确认" &&
-        e.events.at(-1)?.status === e.state &&
-        e.events.at(-1)?.reason === e.reason,
+        e.events[e.events.length-1]?.status === e.state &&
+        e.events[e.events.length-1]?.reason === e.reason,
     );
     const transitions: Record<string, string[]> = {
       待确认: ["已完成", "再完善一下", "已撤回"],

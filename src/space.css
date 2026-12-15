@@ -1,0 +1,223 @@
+/* Retain the original two-column space cards, with room for two rows on tablets. */
+.board em,
+.tag {
+  font-style: normal;
+  font-weight: 700;
+  background: #e4edff;
+  color: #2157c1;
+  font-size: 0.95rem;
+  border-radius: 12px;
+  padding: 4px 9px;
+  vertical-align: middle;
+}
+.board .add {
+  background: #fff1c2;
+  border-color: #ffda79;
+  color: #875100;
+}
+.board .add span {
+  font-size: 0.85rem;
+  color: #805520;
+  font-weight: 500;
+}
+.grid.task-list {
+  gap: 14px;
+}
+.task-card {
+  padding: 14px 16px;
+  gap: 6px;
+  border-radius: 18px;
+}
+.task-card .emoji {
+  width: 40px;
+  height: 40px;
+  font-size: 1.5rem;
+  border-radius: 12px;
+}
+.task-card h3 {
+  font-size: 1.12rem;
+}
+.task-card .points {
+  padding: 4px 10px;
+}
+.task-card .record {
+  padding-top: 6px;
+}
+.task-card button {
+  min-height: 44px;
+  padding-block: 7px;
+}
+.task-card > button,
+.task-card > div:last-child {
+  margin-top: 2px;
+}
+.task-card > button {
+  width: 100%;
+}
+.stock.chosen {
+  border-color: #87abf9;
+  background: #f7faff;
+  box-shadow: 0 0 0 2px #8eb2ff;
+}
+.stock .tag {
+  background: #ffe4eb;
+  color: #ae3158;
+}
+.stock .buttons button {
+  flex: auto;
+}
+.admin section,
+#extra-records {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.admin > section,
+.admin article,
+.admin form,
+.pair > * {
+  min-width: 0;
+}
+.admin article details,
+details > article {
+  margin-block: 6px;
+}
+.summary {
+  background: #e9f3ff;
+  color: #1c528d;
+  font-weight: 600;
+  padding: 12px;
+  border-radius: 12px;
+}
+.danger {
+  color: white;
+  background: #bd4051;
+  border-color: #a12840;
+}
+.danger:disabled {
+  background: #f2e7ed;
+  color: #764359;
+  border-color: #ebc6cc;
+}
+.parent-balance {
+  font-weight: 700;
+  color: #855113;
+  background: #fff3ce;
+  padding: 8px 14px;
+  border-radius: 16px;
+}
+.quick-score {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: row;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #e6efff;
+  border-radius: 14px;
+  padding: 14px;
+}
+.quick-score label {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.quick-score .form-error {
+  flex-basis: 100%;
+}
+.form-error {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  border: 1px solid #f0bac0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: #fff0f2;
+  color: #992c44;
+  font-weight: 600;
+}
+.editor {
+  gap: 12px;
+}
+.editor input,
+.editor select {
+  scroll-margin: 70px 0 90px;
+}
+.savebar {
+  position: sticky;
+  bottom: -1px;
+  padding: 9px 0 5px;
+  background: #f4f8ff;
+  border-top: 1px solid #d2def6;
+}
+.savebar button {
+  width: 100%;
+}
+dialog[open] {
+  max-height: 90vh;
+  max-height: 90dvh;
+  display: block;
+}
+dialog[open] > header {
+  margin-bottom: 15px;
+}
+dialog[open] > :not(header) + * {
+  margin-top: 13px;
+}
+dialog[open] > .primary {
+  display: block;
+  width: 100%;
+}
+dialog[open] > .toast {
+  margin-top: 0;
+}
+@media (max-width: 620px) {
+  .pair:has(select) {
+    grid-template-columns: 1fr;
+  }
+  .quick-score {
+    padding: 10px;
+  }
+  .board .buttons {
+    gap: 8px;
+    width: 100%;
+  }
+  .board .add {
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 9px;
+  }
+  .task-card {
+    padding: 13px 14px;
+  }
+  .wish button.plain {
+    padding: 5px;
+  }
+  .admin .tabs button {
+    flex: 1 1 auto;
+  }
+  .admin .line > div {
+    flex-basis: 100%;
+  }
+  .admin .line {
+    gap: 7px;
+  }
+  .admin .line > button {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 380px) {
+  .admin .pair {
+    grid-template-columns: 1fr;
+  }
+  .admin .line > button {
+    padding-inline: 7px;
+  }
+}
+
+.admin article > p {
+  flex: none;
+}
+.editor {
+  padding-bottom: 2px;
+}
