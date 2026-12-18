@@ -406,6 +406,42 @@ try {
     await shot("deduct");
     await btn("确认扣除 5 分").dblclick();
     await see("可用积分 98");
+    const checkTotals = async (expected) => {
+      await page.locator(".point-cards").waitFor();
+      assert.deepEqual(
+        await page
+          .locator(".point-cards strong")
+          .evaluateAll((els) => els.map((e) => parseInt(e.innerText, 10))),
+        expected,
+      );
+    };
+    await click("加分与明细");
+    await checkTotals([123, 25, 98]);
+    await click("返回孩子模式");
+    await page.reload();
+    await page.locator(".today-deductions summary").click();
+    await see("家长扣分 -5 分");
+    await see("约定的屏幕时间超时");
+    await click("我的成长");
+    await checkTotals([123, 25, 98]);
+    await see("兑换奖励 20 分 · 家长扣分 5 分");
+    await see("晚饭后多看了 15 分钟");
+    await shot("statement");
+    await click("家长扣分");
+    assert.equal(await page.locator(".entry-line").count(), 1);
+    await see("家长扣分 · 约定的屏幕时间超时");
+    for (const width of [800, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      if (width === 390) await shot("statement-phone");
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await unlock();
+    await click("记录扣分");
     await click("撤销本次扣分");
     await page.locator("dialog textarea").fill("已事先约好延长");
     await click("确认撤销本次扣分");
@@ -422,6 +458,12 @@ try {
     await page.reload();
     await click("我的成长");
     await see("账面余额 123");
+    await checkTotals([123, 0, 123]);
+    await click("家长扣分");
+    await see("已撤销");
+    await see("扣分返还 · 已事先约好延长");
+    assert.equal(await page.locator(".entry-line").count(), 2);
+    await shot("returned");
     assert.deepEqual(await data(), final);
     await unlock();
     await click("设置与备份");

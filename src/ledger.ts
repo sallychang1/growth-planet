@@ -14,6 +14,18 @@ export function totals(d: Data) {
   for (const e of d.entries) if (e.state === "待确认") pending += e.points;
   return { balance, earned, reserved, pending, available: balance - reserved };
 }
+// The balance includes pending holds. Only settled debits, net of returns,
+// belong to lifetime spending. Income corrections are accounted for in totals.
+export function statement(d: Data) {
+  const n = totals(d);
+  let exchanged = 0,
+    deducted = 0;
+  for (const l of d.ledger) {
+    if (l.type === "兑换" || l.type === "退款") exchanged -= l.value;
+    if (l.type === "扣分" || l.type === "扣分返还") deducted -= l.value;
+  }
+  return { ...n, exchanged, deducted, consumed: exchanged + deducted };
+}
 export function post(
   d: Data,
   type: Line["type"],

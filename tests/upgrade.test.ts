@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomInt } from "node:crypto";
 import { initial, latest, day, type Preset } from "../src/model";
-import { totals } from "../src/ledger";
+import { totals, statement } from "../src/ledger";
 import { blocked } from "../src/rewards";
 import { apply, type Action } from "../src/rules";
 import { validate, backup, migrate, parseBackup } from "../src/backup";
@@ -270,4 +270,48 @@ test("同一事务版本并发撤销和批准、兑现和退款、双击扣分�
   lock();
   await assert.rejects(() => save(v.rev, { ...pay, id: "another" }));
   assert.deepEqual(await read(), v);
+});
+
+test("累计消耗只计有效兑换与扣分，预留、冲正、返还和退款各自独立", () => {
+  const f = ledger();
+  function expect(
+    earned: number,
+    exchanged: number,
+    deducted: number,
+    reserved: number,
+  ) {
+    const consumed = exchanged + deducted,
+      balance = earned - consumed;
+    assert.deepEqual(statement(f.d), {
+      earned,
+      exchanged,
+      deducted,
+      reserved,
+      consumed,
+      balance,
+      available: balance - reserved,
+      pending: 0,
+    });
+  }
+  expect(100, 0, 0, 0);
+  f.act({ op: "request", id: f.id });
+  expect(100, 0, 0, 60);
+  f.act(pay);
+  expect(100, 0, 5, 60);
+  const id = f.d.orders[0].id;
+  f.act({ op: "approve", id });
+  expect(100, 60, 5, 0);
+  f.act({ op: "bonus", points: 8, reason: "临时" });
+  expect(108, 60, 5, 0);
+  f.act({ op: "reverse", id: f.d.ledger.at(-1)!.id, reason: "误加" });
+  expect(100, 60, 5, 0);
+  f.act({ op: "refund", id });
+  expect(100, 0, 5, 0);
+  f.act({ op: "undoPenalty", id: pay.id, reason: "撤销" });
+  expect(100, 0, 0, 0);
+  f.act({ op: "request", id: f.id });
+  const next = f.d.orders[1].id;
+  f.act({ op: "approve", id: next });
+  f.act({ op: "redeem", id: next });
+  expect(100, 60, 0, 0);
 });

@@ -222,6 +222,7 @@ function App() {
       <main key={epoch} className={parent ? "admin" : "child"}>
         {!parent && (
           <Sidebar
+            today={page === 0 ? today : undefined}
             d={p.d}
             run={commit}
             shop={page === 1 ? undefined : () => go(1)}

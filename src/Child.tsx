@@ -1,3 +1,4 @@
+import { PointSummary, Ledger, DailyDeductions } from "./Statement";
 import { Item } from "./common";
 import { Extras, ExtraForm } from "./Extras";
 import { latest } from "./model";
@@ -15,7 +16,6 @@ import {
   Face,
   Modal,
   Points,
-  Reason,
   type Props,
   type Run,
 } from "./common";
@@ -23,10 +23,12 @@ export function Sidebar({
   d,
   shop,
   run,
+  today,
 }: {
   d: Data;
   run: Run;
   shop?: () => void;
+  today?: string;
 }) {
   const n = totals(d),
     w = d.wish,
@@ -52,6 +54,7 @@ export function Sidebar({
             兑换已预留 <b>{n.reserved} 分</b>
           </p>
         )}
+        {today && <DailyDeductions d={d} today={today} />}
       </section>
       <section className="card wish">
         <h3>
@@ -423,78 +426,6 @@ export function Shop({ d, today, run }: Props) {
     </>
   );
 }
-export function Ledger({ d, run }: { d: Data; run?: Run }) {
-  const [id, setId] = useState("");
-  const n = totals(d);
-  return (
-    <>
-      <h3>积分明细</h3>
-      <p>
-        账面余额 {n.balance} 分 · 兑换预留 {n.reserved} 分 · 可用 {n.available}{" "}
-        分
-      </p>
-      {!d.ledger.length && <Empty>还没有积分变动</Empty>}
-      {d.ledger
-        .slice()
-        .reverse()
-        .map((l) => {
-          const penalty =
-            l.type === "扣分" || l.type === "扣分返还"
-              ? find(d.penalties, l.ref)
-              : null;
-          const original = l.type === "冲正" ? find(d.ledger, l.ref) : null;
-          const reversed = d.ledger.some(
-            (k) => k.type === "冲正" && k.ref === l.id,
-          );
-          return (
-            <div className="line" key={l.id}>
-              <div>
-                <strong>
-                  {l.type === "额外加分" ? "孩子申请额外加分" : l.type} ·{" "}
-                  {l.reason}
-                </strong>
-                {penalty && (
-                  <p>
-                    {penalty.category} ·{" "}
-                    {l.type === "扣分返还"
-                      ? "原扣分 " + penalty.reason
-                      : penalty.undo
-                        ? "已撤销"
-                        : "已记录"}{" "}
-                    {penalty.note}
-                  </p>
-                )}
-                {original && (
-                  <p>
-                    原记录 {original.reason} · {stamp(original.at)}
-                  </p>
-                )}
-                <small>
-                  {stamp(l.at)} {reversed ? " · 已冲正" : ""}
-                </small>
-              </div>
-              <b>
-                {l.value > 0 ? "+" : ""}
-                {l.value}
-              </b>
-              {run && !reversed && isIncome(l) && (
-                <button onClick={() => setId(l.id)}>撤销入账</button>
-              )}
-            </div>
-          );
-        })}
-      {id && run && (
-        <Reason
-          title="撤销入账"
-          close={() => setId("")}
-          onSave={(reason) =>
-            run({ op: "reverse", id, reason }, "已追加冲正记录")
-          }
-        />
-      )}
-    </>
-  );
-}
 export function Growth({ d, today, run }: Props) {
   const [offset, setOffset] = useState(0),
     [date, setDate] = useState("");
@@ -507,14 +438,12 @@ export function Growth({ d, today, run }: Props) {
   const rows = d.entries.filter((e) => !date || e.date === date).reverse();
   return (
     <>
-      <h2>我的成长</h2>
-
-      <div className="stats">
-        <strong>
-          累计获得 <Points n={totals(d).earned} />
-        </strong>
-        <strong>已完成 {completed.length} 次</strong>
-      </div>
+      <header>
+        <h2>我的成长</h2>
+        <strong>任务已完成 {completed.length} 次</strong>
+      </header>
+      <PointSummary d={d} />
+      <Ledger d={d} />
       <header>
         <button
           onClick={() => {
@@ -590,7 +519,6 @@ export function Growth({ d, today, run }: Props) {
             </p>
           ))}
       </details>
-      <Ledger d={d} />
     </>
   );
 }

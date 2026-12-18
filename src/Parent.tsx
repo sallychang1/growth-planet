@@ -3,7 +3,8 @@ import { ReviewExtra, ReviewHistory, Deductions } from "./Extras";
 import { latest } from "./model";
 import { Item } from "./common";
 import { useState } from "react";
-import { Ledger, ticketText } from "./Child";
+import { Ledger, PointSummary } from "./Statement";
+import { ticketText } from "./Child";
 import { Manage } from "./Manage";
 import {
   Profile,
@@ -214,6 +215,7 @@ function Inbox({ d, run }: Props) {
 function Credits({ d, today, run }: Props) {
   return (
     <>
+      <PointSummary d={d} />
       <div className="grid">
         <article>
           <h3>临时加分</h3>

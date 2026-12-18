@@ -122,6 +122,14 @@ try {
   await seen("可用积分 35");
   await page.reload();
   await seen("自主阅读");
+  await page.locator(".today-deductions summary").tap();
+  await seen("家长扣分 -4 分");
+  await tap("我的成长");
+  await seen("账面余额 35 分");
+  await seen("兑换奖励 0 分 · 家长扣分 4 分");
+  await tap("家长扣分");
+  await seen("家长扣分 · 屏幕超时");
+  assert.equal(await page.locator(".entry-line").count(), 1);
   await parent();
   await seen("可用积分 35");
   console.log("Bonus, manual entry, deduction and reload OK");
